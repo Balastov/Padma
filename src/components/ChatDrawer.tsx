@@ -5,6 +5,7 @@ import type { Message, User } from '../api'
 import { uploadAll } from '../files'
 import { FileLinks, FilePicker, PendingFiles } from './Attachments'
 import Avatar from './Avatar'
+import LinkifiedText from './LinkifiedText'
 import { unreadLabel, useChatUnread } from '../chatUnread'
 import './ChatDrawer.css'
 
@@ -153,7 +154,11 @@ export default function ChatDrawer({
                   key={m.id}
                   className={`message${m.senderId === user.id ? ' message--own' : ''}`}
                 >
-                  {m.text && <p>{m.text}</p>}
+                  {m.text && (
+                    <p>
+                      <LinkifiedText text={m.text} />
+                    </p>
+                  )}
                   <FileLinks files={m.files} />
                 </div>
               ))}

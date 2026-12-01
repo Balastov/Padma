@@ -259,6 +259,11 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.message p a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .message time {
   display: block;
   font-size: 11px;
