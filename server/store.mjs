@@ -151,11 +151,19 @@ export const isManagerRoles = (roles) =>
 export const isStudentOnly = (user) =>
   user.roles.includes('student') &&
   !user.roles.some((role) => ['owner', 'admin', 'teacher'].includes(role))
-/** Whether viewer may open a chat thread with peer. */
-export function canChatWith(viewer, peer) {
+/**
+ * Whether viewer may open a chat thread with peer. A student writes to their
+ * teacher and may answer an owner or admin who wrote to them first; that
+ * check needs db.
+ */
+export function canChatWith(viewer, peer, db) {
   if (!viewer || !peer || viewer.id === peer.id) return false
   if (isManagerRoles(viewer.roles)) return true
-  if (isStudentOnly(viewer)) return peer.id === viewer.teacherId
+  if (isStudentOnly(viewer))
+    return (
+      peer.id === viewer.teacherId ||
+      (isManagerRoles(peer.roles) && hasWritten(db, peer, viewer))
+    )
   if (viewer.roles.includes('teacher')) {
     if (peer.roles.includes('student') && peer.teacherId === viewer.id)
       return true
@@ -165,11 +173,16 @@ export function canChatWith(viewer, peer) {
   }
   return false
 }
-/** Stable thread id for a pair of users (keeps student threads on student id). */
+function hasWritten(db, sender, recipient) {
+  return Boolean(
+    db
+      ?.prepare(
+        'SELECT 1 FROM messages WHERE threadKey=? AND senderId=? LIMIT 1',
+      )
+      .get(messageThreadKey(sender, recipient), sender.id),
+  )
+}
+/** Thread id of a one-to-one chat: only its two participants read it. */
 export function messageThreadKey(userA, userB) {
-  const aStudent = userA.roles.includes('student')
-  const bStudent = userB.roles.includes('student')
-  if (aStudent && !bStudent) return userA.id
-  if (bStudent && !aStudent) return userB.id
   return [userA.id, userB.id].sort().join(':')
 }

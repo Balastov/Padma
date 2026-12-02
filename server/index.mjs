@@ -137,13 +137,12 @@ export function createApp({
       student.id === user.id)
   // A chat file is readable by whoever can read its thread.
   const canReadThread = (viewer, key) => {
-    if (key === viewer.id) return true
     const pair = key.split(':')
-    if (pair.length === 2 && !pair.includes(viewer.id)) return false
-    const peer = getUser(
-      pair.length === 2 ? pair.find((id) => id !== viewer.id) : key,
+    if (pair.length !== 2 || !pair.includes(viewer.id)) return false
+    const peer = getUser(pair.find((id) => id !== viewer.id))
+    return (
+      canChatWith(viewer, peer, db) && messageThreadKey(viewer, peer) === key
     )
-    return canChatWith(viewer, peer) && messageThreadKey(viewer, peer) === key
   }
   store.access = {
     homework: (viewer, id) =>
@@ -796,7 +795,7 @@ export function createApp({
         return send(
           200,
           users()
-            .filter((peer) => canChatWith(user, peer))
+            .filter((peer) => canChatWith(user, peer, db))
             .map((peer) => ({
               id: peer.id,
               name: peer.name,
@@ -817,7 +816,7 @@ export function createApp({
       ) {
         const peerId = path.split('/').pop(),
           peer = getUser(peerId)
-        if (!canChatWith(user, peer)) fail(403, 'Чат недоступен')
+        if (!canChatWith(user, peer, db)) fail(403, 'Чат недоступен')
         const threadKey = messageThreadKey(user, peer)
         if (req.method === 'GET') {
           const thread = db

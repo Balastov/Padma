@@ -73,13 +73,12 @@ test('unread messages: counts, addressees, read marks and isolation', async () =
         'student',
         'старое',
         '2020-01-01T00:00:00.000Z',
-        'student',
+        'student:teacher',
       )
     for (const [id] of people)
       assert.deepEqual(await unread(id), { total: 0, peers: {}, latest: null })
 
-    // A student writes only to their teacher: the shared thread does not
-    // make it unread for the owner.
+    // A student writes only to their teacher; nobody else sees it.
     await say('student', 'teacher', 'Здравствуйте')
     const last = await say('student', 'teacher', 'Я сделал ДЗ')
     let t = await unread('teacher')
@@ -96,19 +95,46 @@ test('unread messages: counts, addressees, read marks and isolation', async () =
     assert.equal((await req('/messages/student', 'teacher')).status, 200)
     assert.equal((await unread('teacher')).total, 0)
 
-    // Staff messages in the student thread are all for the student.
+    // The owner's chat with the student is a separate one-to-one thread.
     await say('teacher', 'student', 'Отлично')
     await say('owner', 'student', 'Добро пожаловать')
     let s = await unread('student')
     assert.equal(s.total, 2)
-    assert.deepEqual(s.peers, { teacher: 2 })
+    assert.deepEqual(s.peers, { teacher: 1, owner: 1 })
     assert.equal(s.latest.senderName, 'Ольга')
     assert.equal((await unread('teacher')).total, 0)
     assert.equal((await unread('owner')).total, 0)
-    // Replying marks earlier messages as read.
+    const texts = async (path, who) =>
+      (await req(path, who)).body.map((m) => m.text)
+    assert.deepEqual(await texts('/messages/student', 'owner'), [
+      'Добро пожаловать',
+    ])
+    assert.deepEqual(await texts('/messages/student', 'teacher'), [
+      'старое',
+      'Здравствуйте',
+      'Я сделал ДЗ',
+      'Отлично',
+    ])
+    // Replying marks earlier messages of that thread as read.
     await say('student', 'teacher', 'Спасибо')
-    assert.equal((await unread('student')).total, 0)
+    assert.deepEqual((await unread('student')).peers, { owner: 1 })
     assert.equal((await unread('teacher')).total, 1)
+    // The student may answer the owner, who wrote first, but nobody else.
+    await say('student', 'owner', 'Спасибо!')
+    assert.equal((await unread('student')).total, 0)
+    assert.deepEqual((await unread('owner')).peers, { student: 1 })
+    assert.equal((await req('/messages/student', 'owner')).status, 200)
+    assert.equal((await unread('teacher')).total, 1)
+    assert.deepEqual(
+      (await req('/chat-peers', 'student')).body.map((u) => u.id).sort(),
+      ['owner', 'teacher'],
+    )
+    assert.equal(
+      (await req('/messages/other', 'student', 'POST', { text: 'Привет' }))
+        .status,
+      403,
+    )
+    assert.equal((await req('/messages/owner', 'second')).status, 403)
 
     // Pair threads between staff.
     await say('other', 'teacher', 'Коллега, привет')
@@ -136,6 +162,77 @@ test('unread messages: counts, addressees, read marks and isolation', async () =
     await new Promise((r) => reopened.server.close(r))
   } finally {
     if (app.server.listening) await new Promise((r) => app.server.close(r))
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('old shared student threads split into one-to-one threads', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'padma-split-'))
+  const dbPath = join(dir, 'test.sqlite')
+  // Closing the server stops timers and closes the database.
+  const stop = async (app) => {
+    await new Promise((r) => app.server.listen(0, '127.0.0.1', r))
+    await new Promise((r) => app.server.close(r))
+  }
+  try {
+    const app = createApp({ dbPath })
+    const people = [
+      ['owner', ['owner'], null],
+      ['teacher', ['teacher'], null],
+      ['former', ['teacher'], null],
+      ['student', ['student'], 'teacher'],
+      ['lonely', ['student'], null],
+    ]
+    for (const [id, roles, teacher] of people)
+      app.db
+        .prepare(
+          'INSERT INTO users (id,name,email,password,roles,teacherId) VALUES (?,?,?,?,?,?)',
+        )
+        .run(id, id, id + '@example.test', '', JSON.stringify(roles), teacher)
+    const add = app.db.prepare(
+      'INSERT INTO messages (id, studentId, senderId, text, created, threadKey) VALUES (?,?,?,?,?,?)',
+    )
+    const old = [
+      ['m1', 'student', 'former', '2026-01-01T00:00:01.000Z'],
+      ['m2', 'student', 'student', '2026-01-01T00:00:02.000Z'],
+      ['m3', 'student', 'teacher', '2026-01-01T00:00:03.000Z'],
+      ['m4', 'student', 'owner', '2026-01-01T00:00:04.000Z'],
+      ['m5', 'lonely', 'lonely', '2026-01-01T00:00:05.000Z'],
+      ['m6', 'lonely', 'owner', '2026-01-01T00:00:06.000Z'],
+    ]
+    for (const [id, student, sender, created] of old)
+      add.run(id, student, sender, id, created, student)
+    const read = app.db.prepare(
+      'INSERT INTO message_reads (userId, threadKey, lastRead) VALUES (?,?,?)',
+    )
+    read.run('student', 'student', '2026-01-01T00:00:04.000Z')
+    read.run('owner', 'student', '2026-01-01T00:00:04.000Z')
+    await stop(app)
+
+    const reopened = createApp({ dbPath })
+    const keyOf = (id) =>
+      reopened.db.prepare('SELECT threadKey FROM messages WHERE id=?').get(id)
+        .threadKey
+    assert.equal(keyOf('m1'), 'student:teacher')
+    assert.equal(keyOf('m2'), 'student:teacher')
+    assert.equal(keyOf('m3'), 'student:teacher')
+    assert.equal(keyOf('m4'), 'owner:student')
+    // Without a teacher the student's own message waits in the old thread.
+    assert.equal(keyOf('m5'), 'lonely')
+    assert.equal(keyOf('m6'), 'lonely:owner')
+    const reads = reopened.db
+      .prepare(
+        'SELECT userId, threadKey FROM message_reads ORDER BY userId, threadKey',
+      )
+      .all()
+      .map((r) => r.userId + ' ' + r.threadKey)
+    assert.deepEqual(reads, [
+      'owner owner:student',
+      'student owner:student',
+      'student student:teacher',
+    ])
+    await stop(reopened)
+  } finally {
     rmSync(dir, { recursive: true, force: true })
   }
 })

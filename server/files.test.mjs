@@ -91,7 +91,7 @@ test('chat and library files: access, retention and moving old blobs to disk', a
     assert.equal(legacy.status, 200)
     assert.equal(await legacy.text(), 'legacy')
 
-    // Chat: a message may be only a file; readers of the thread see it.
+    // Chat: a message may be only a file; only the two participants see it.
     const photo = await upload('student', 'photo.png')
     const sent = await req('/messages/teacher', 'student', 'POST', {
       fileIds: [photo.id],
@@ -100,9 +100,9 @@ test('chat and library files: access, retention and moving old blobs to disk', a
     assert.equal((await sent.json()).files[0].name, 'photo.png')
     const thread = await (await req('/messages/student', 'teacher')).json()
     assert.equal(thread[0].files[0].id, photo.id)
-    for (const who of ['student', 'teacher', 'owner'])
+    for (const who of ['student', 'teacher'])
       assert.equal((await req('/files/' + photo.id, who)).status, 200)
-    for (const who of ['other', 'second', 'outsider'])
+    for (const who of ['owner', 'other', 'second', 'outsider'])
       assert.equal((await req('/files/' + photo.id, who)).status, 404)
     assert.equal(
       (await req('/messages/teacher', 'student', 'POST', { text: '' })).status,
