@@ -123,7 +123,7 @@ export const isManager = (user: User) =>
   user.roles.some((r) => r === 'owner' || r === 'admin')
 export const isStaff = (user: User) =>
   isManager(user) || user.roles.includes('teacher')
-export const LESSON_URL = 'https://s03fa3hb.ktalk.ru/lesngcokej1n'
+export const LESSON_URL = 'https://quazar-msg.ru/invite/Lda2AWmMARoz'
 export class ApiError extends Error {
   status: number
   conflicts: LessonConflict[]
