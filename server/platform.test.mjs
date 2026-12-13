@@ -5,7 +5,84 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID, randomBytes } from 'node:crypto'
 import { createApp } from './index.mjs'
-import { hashPassword } from './store.mjs'
+import { hashPassword, tokenHash } from './store.mjs'
+
+test('session lasts 60 days from login without sliding on requests', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'padma-session-test-'))
+  const { server, db } = createApp({ dbPath: join(dir, 'test.sqlite') })
+  try {
+    const password = randomBytes(18).toString('hex')
+    db.prepare(
+      'INSERT INTO users (id,name,email,password,roles) VALUES (?,?,?,?,?)',
+    ).run(
+      'member',
+      'Member',
+      'member@example.test',
+      await hashPassword(password),
+      JSON.stringify(['student']),
+    )
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const base = `http://127.0.0.1:${server.address().port}/api`
+    const login = async () => {
+      const before = Date.now()
+      const response = await fetch(base + '/login', {
+        method: 'POST',
+        headers: {
+          Origin: 'http://localhost:5173',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email: 'member@example.test', password }),
+      })
+      const after = Date.now()
+      assert.equal(response.status, 200)
+      assert.match(response.headers.get('set-cookie'), /Max-Age=5184000(?:;|$)/)
+      const cookie = response.headers.get('set-cookie').split(';')[0]
+      const token = cookie.split('=')[1]
+      const expires = db
+        .prepare('SELECT expires FROM sessions WHERE token=?')
+        .get(tokenHash(token)).expires
+      assert(expires >= before + 5184000000)
+      assert(expires <= after + 5184000000)
+      return { cookie, token, expires }
+    }
+    const session = await login()
+    const me = () => fetch(base + '/me', { headers: { Cookie: session.cookie } })
+    assert.equal((await me()).status, 200)
+    assert.equal(
+      db.prepare('SELECT expires FROM sessions WHERE token=?').get(
+        tokenHash(session.token),
+      ).expires,
+      session.expires,
+    )
+    db.prepare('UPDATE sessions SET expires=? WHERE token=?').run(
+      Date.now() - 1,
+      tokenHash(session.token),
+    )
+    assert.equal((await me()).status, 401)
+
+    const next = await login()
+    const logout = await fetch(base + '/logout', {
+      method: 'POST',
+      headers: { Origin: 'http://localhost:5173', Cookie: next.cookie },
+    })
+    assert.equal(logout.status, 200)
+    assert.match(logout.headers.get('set-cookie'), /Max-Age=0(?:;|$)/)
+    assert.equal(
+      db.prepare('SELECT token FROM sessions WHERE token=?').get(
+        tokenHash(next.token),
+      ),
+      undefined,
+    )
+    assert.equal(
+      (await fetch(base + '/me', { headers: { Cookie: next.cookie } })).status,
+      401,
+    )
+  } finally {
+    if (server.listening)
+      await new Promise((resolve) => server.close(resolve))
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
 
 test('authentication, permissions, persistence, scheduling and chat', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'padma-test-'))

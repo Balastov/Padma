@@ -84,6 +84,7 @@ const passwordValid = (value) =>
 const QUAZAR_PHONE = 'Телефон привязан к Квазару и меняется только там'
 const QUAZAR_PASSWORD = 'Аккаунт привязан к Квазару: вход только через Квазар'
 const PASSWORDS_OFF = 'Вход по паролю отключён: войдите через Квазар'
+const SESSION_TTL_SECONDS = 60 * 24 * 60 * 60
 const SELF_SIGN_UP =
   'Пользователи регистрируются сами: «Зарегистрироваться» на странице входа'
 const emailValid = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
@@ -196,7 +197,8 @@ export function createApp({
   const passwordTimer = setInterval(closed, 6e4)
   passwordTimer.unref()
   const cookie = (token) =>
-    `padma_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${token ? 604800 : 0}${secure ? '; Secure' : ''}`
+    `padma_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${token ? SESSION_TTL_SECONDS : 0}${secure ? '; Secure' : ''}`
+
   const dummyHash = hashPassword(randomBytes(24).toString('hex'))
   // Password attempts per connection address: 20 in 15 minutes.
   function countAttempt(key) {
@@ -219,7 +221,7 @@ export function createApp({
     db.prepare('INSERT INTO sessions VALUES (?,?,?)').run(
       tokenHash(nextToken),
       userId,
-      now + 604800000,
+      now + SESSION_TTL_SECONDS * 1000,
     )
     return cookie(nextToken)
   }
