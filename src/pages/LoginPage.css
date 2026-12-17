@@ -77,6 +77,11 @@
 .login__panel .logo {
   margin-bottom: 36px;
 }
+.login__app-download {
+  display: flex;
+  justify-content: center;
+  margin: -18px 0 36px;
+}
 .login__options {
   display: flex;
   flex-direction: column;

@@ -14,6 +14,7 @@ import type { PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/brow
 import { api } from '../api'
 import type { User } from '../api'
 import Logo from '../components/Logo'
+import AppDownloadButton from '../components/AppDownloadButton'
 import loginPortrait from '../assets/login-portrait.webp'
 import loginPortraitSmall from '../assets/login-portrait-640.webp'
 import { formatPhoneInput, isPhoneComplete, normalizePhone } from '../phone'
@@ -125,6 +126,9 @@ export default function LoginPage({
         </aside>
         <section className="login__panel">
           <Logo size="lg" />
+          <div className="login__app-download">
+            <AppDownloadButton />
+          </div>
           {/* From the deadline on (stage 3.4) there is no password sign-in. */}
           {!closed && (
             <form onSubmit={submit} className="form-stack">

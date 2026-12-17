@@ -124,6 +124,8 @@ export const isManager = (user: User) =>
 export const isStaff = (user: User) =>
   isManager(user) || user.roles.includes('teacher')
 export const LESSON_URL = 'https://quazar-msg.ru/invite/Lda2AWmMARoz'
+export const APP_APK_URL =
+  'https://github.com/Balastov/Padma/releases/latest/download/padma-test-0.1.0-android.apk'
 export class ApiError extends Error {
   status: number
   conflicts: LessonConflict[]
