@@ -1,0 +1,35 @@
+/* Placement under the logo in the student and teacher sidebars. */
+.student-shell__sidebar .join-lesson,
+.workspace .sidebar .join-lesson {
+  width: 100%;
+  justify-content: center;
+  gap: 8px;
+  padding: 4px 12px 4px 4px;
+  font-size: 0.85rem;
+}
+.workspace .sidebar .join-lesson {
+  margin: -12px 0 18px;
+}
+@media (max-width: 1199px) {
+  /* Collapsed teacher sidebar: icon only, like the nav items. */
+  .workspace .sidebar .join-lesson {
+    width: auto;
+    align-self: center;
+    padding: 4px;
+    margin-top: -6px;
+  }
+  .workspace .sidebar .join-lesson .join-lesson__text {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  /* The student sidebar becomes the bottom tab bar and hides the logo. */
+  .student-shell__sidebar .join-lesson {
+    display: none;
+  }
+}
+@media (max-width: 767px) {
+  .workspace .sidebar .join-lesson {
+    display: none;
+  }
+}

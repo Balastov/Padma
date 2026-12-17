@@ -1,6 +1,7 @@
 import { Download } from 'lucide-react'
 import { APP_APK_URL } from '../api'
 import './JoinLessonButton.css'
+import './AppDownloadButton.css'
 
 /** Pill in the «Join the lesson» style; downloads the newest APK from GitHub. */
 export default function AppDownloadButton() {

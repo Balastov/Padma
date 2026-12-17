@@ -14,6 +14,7 @@ import ProfileMenu from '../components/ProfileMenu'
 import ChatDrawer from '../components/ChatDrawer'
 import { badgeText, useChatUnread } from '../chatUnread'
 import JoinLessonButton from '../components/JoinLessonButton'
+import AppDownloadButton from '../components/AppDownloadButton'
 import PasswordDeadline from '../components/PasswordDeadline'
 import './StudentLayout.css'
 import '../styles/workspace.css'
@@ -30,6 +31,7 @@ export default function StudentLayout({
     <div className="student-shell">
       <aside className="student-shell__sidebar glass-panel">
         <Logo showVersion={false} />
+        <AppDownloadButton />
         <nav aria-label="Меню ученика">
           <NavLink to="/today" end>
             <Home size={22} />

@@ -28,6 +28,7 @@ import Homework from '../components/Homework'
 import LessonDialog from '../components/LessonDialog'
 import ProfileMenu from '../components/ProfileMenu'
 import JoinLessonButton from '../components/JoinLessonButton'
+import AppDownloadButton from '../components/AppDownloadButton'
 import Avatar from '../components/Avatar'
 import Calendar from '../components/Calendar'
 import type { LessonSlot } from '../components/Calendar'
@@ -196,6 +197,7 @@ export default function TeacherPage({ user, onLogout, onUserChange }: Props) {
     <div className="workspace">
       <aside className="sidebar glass-panel">
         <Logo showVersion={false} />
+        <AppDownloadButton />
         <nav aria-label="Основное меню">
           <NavLink
             to="/teacher"
